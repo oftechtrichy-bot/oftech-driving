@@ -1,5 +1,5 @@
 
-name: Build OfTech Driving APK
+name: Create Build APK
 
 on:
   workflow_dispatch:
@@ -24,8 +24,25 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Create Debug Keystore
+        run: |
+          mkdir -p ~/.android
+          keytool -genkeypair -v \
+            -keystore ~/.android/debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+
       - name: Export Android APK
         uses: firebelley/godot-export@v8.0.0
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /home/runner/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         with:
           godot_executable_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
           godot_export_templates_download_url: https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
@@ -34,9 +51,15 @@ jobs:
           export_debug: true
           use_preset_export_path: true
 
-      - name: Upload APK
+      - name: Collect APK
+        run: |
+          mkdir -p build
+          find . -name "*.apk" -type f -exec cp {} build/ \;
+          ls -lh build/
+
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: OfTech-Driving-APK
           path: build/*.apk
-          
+          if-no-files-found: error
